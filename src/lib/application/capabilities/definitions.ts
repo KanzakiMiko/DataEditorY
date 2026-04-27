@@ -49,7 +49,7 @@ export function createCapabilityRegistry(features: AppFeatureFlags): CapabilityD
       id: 'ai',
       enabled: features.ai,
       dependencies: ['db-editor', 'settings'],
-      actions: ['parse-manuscript', 'generate-script'],
+      actions: ['parse-manuscript', 'generate-complete-card', 'generate-script'],
       uiMounts: ['workspace:db:ai', 'workspace:settings:ai'],
     },
   ];

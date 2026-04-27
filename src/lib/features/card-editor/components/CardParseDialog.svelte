@@ -1,11 +1,13 @@
 <script lang="ts">
   import { disableAutofill } from '$lib/actions/disableAutofill';
 
+  type AiInteractionMode = 'parse' | 'generate' | 'instruction';
+
   export let open = false;
-  export let mode: 'parse' | 'instruction' = 'parse';
+  export let mode: AiInteractionMode = 'parse';
   export let manuscriptInput = '';
   export let isParsing = false;
-  export let onModeChange: (mode: 'parse' | 'instruction') => void = () => {};
+  export let onModeChange: (mode: AiInteractionMode) => void = () => {};
   export let onClose: () => void = () => {};
   export let onConfirm: () => void | Promise<void> = () => {};
   export let onBackdropKeydown: (event: KeyboardEvent) => void = () => {};
@@ -18,6 +20,7 @@
   export let confirmLabel = 'Confirm';
   export let parsingLabel = 'Processing...';
   export let parseModeLabel = 'Parse';
+  export let generateModeLabel = 'Generate';
   export let instructionModeLabel = 'Instruction';
   export let resultTitle = 'Latest result';
   export let resultText = '';
@@ -59,6 +62,16 @@
           disabled={isParsing}
         >
           {parseModeLabel}
+        </button>
+        <button
+          class:active={mode === 'generate'}
+          type="button"
+          role="tab"
+          aria-selected={mode === 'generate'}
+          onclick={() => onModeChange('generate')}
+          disabled={isParsing}
+        >
+          {generateModeLabel}
         </button>
         <button
           class:active={mode === 'instruction'}

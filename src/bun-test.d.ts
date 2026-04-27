@@ -1,6 +1,7 @@
 declare module 'bun:test' {
   export function describe(name: string, fn: () => void | Promise<void>): void;
   export function test(name: string, fn: () => void | Promise<void>): void;
+  export function afterEach(fn: () => void | Promise<void>): void;
   export function expect<T = unknown>(value: T): {
     toBe(expected: unknown): void;
     toEqual(expected: unknown): void;
@@ -8,9 +9,13 @@ declare module 'bun:test' {
     toHaveLength(expected: number): void;
     toBeInstanceOf(expected: new (...args: any[]) => unknown): void;
     toBeNull(): void;
+    toBeTruthy(): void;
+    toBeUndefined(): void;
+    toBeGreaterThan(expected: number): void;
     toThrow(expected?: unknown): void;
     not: {
       toBe(expected: unknown): void;
+      toContain(expected: unknown): void;
     };
   };
 }

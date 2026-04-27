@@ -39,6 +39,7 @@
   type CardEditorExtraUseCasesModule = typeof import("$lib/features/card-editor/extraUseCases");
   type CardParseDialogModule = typeof import("$lib/features/card-editor/components/CardParseDialog.svelte");
   type CardImageDrawerHostModule = typeof import("$lib/features/card-editor/components/CardImageDrawerHost.svelte");
+  type AiInteractionMode = "parse" | "generate" | "instruction";
 
   const SETCODE_SLOT_INDICES = [0, 1, 2, 3] as const;
   const hasAiCapability = isCapabilityEnabled("ai");
@@ -60,7 +61,7 @@
   let lastLoadedCardSnapshot = $state("");
   let lastDefaultCoverSrc = $state("/resources/cover.jpg");
   let isParseModalOpen = $state(false);
-  let aiInteractionMode = $state<"parse" | "instruction">("parse");
+  let aiInteractionMode = $state<AiInteractionMode>("parse");
   let manuscriptInput = $state("");
   let isParsingManuscript = $state(false);
   let aiInteractionResult = $state("");
@@ -456,14 +457,38 @@
     isParseModalOpen = false;
   }
 
-  function handleAiInteractionModeChange(mode: "parse" | "instruction") {
+  function handleAiInteractionModeChange(mode: AiInteractionMode) {
     aiInteractionMode = mode;
-    if (mode === "instruction") {
+    if (mode === "instruction" || mode === "generate") {
       aiInteractionResult = "";
       if (manuscriptInput.trim() === createInitialParseManuscript(draftCard)) {
         manuscriptInput = "";
       }
     }
+  }
+
+  function getAiInteractionDescription() {
+    if (aiInteractionMode === "parse") return $_("editor.ai_parse_description");
+    if (aiInteractionMode === "generate") return $_("editor.ai_generate_description");
+    return $_("editor.ai_instruction_description");
+  }
+
+  function getAiInteractionPlaceholder() {
+    if (aiInteractionMode === "parse") return $_("editor.ai_parse_placeholder");
+    if (aiInteractionMode === "generate") return $_("editor.ai_generate_placeholder");
+    return $_("editor.ai_instruction_placeholder");
+  }
+
+  function getAiInteractionConfirmLabel() {
+    if (aiInteractionMode === "parse") return $_("editor.ai_parse_confirm");
+    if (aiInteractionMode === "generate") return $_("editor.ai_generate_confirm");
+    return $_("editor.ai_instruction_confirm");
+  }
+
+  function getAiInteractionRunningLabel() {
+    if (aiInteractionMode === "parse") return $_("editor.ai_parsing");
+    if (aiInteractionMode === "generate") return $_("editor.ai_generating_card");
+    return $_("editor.ai_instruction_running");
   }
 
   function handleParseModalBackdropKeydown(event: KeyboardEvent) {
@@ -491,6 +516,34 @@
         setLastResult: (value) => {
           aiInteractionResult = value;
         },
+      });
+      return;
+    }
+
+    if (aiInteractionMode === "generate") {
+      await (await extraModule).generateCompleteCardFlow({
+        hasAiCapability,
+        description: manuscriptInput,
+        activeCdbPath: $activeTab?.path ?? null,
+        activeTabId: $activeTabId,
+        currentCard: draftCard,
+        t: (key, options) => $_(key, options as never),
+        setIsRunning: (value) => {
+          isParsingManuscript = value;
+        },
+        setParseModalOpen: (value) => {
+          isParseModalOpen = value;
+        },
+        setDraftCard: (card) => {
+          draftCard = cloneEditableCard(card);
+          lifecycleController.syncSetcodesFromCard(draftCard);
+        },
+        syncSetcodesFromCard: lifecycleController.syncSetcodesFromCard,
+        afterDraftApplied: async () => {
+          await tick();
+        },
+        handleSearch,
+        refreshDraftImage: lifecycleController.refreshDraftImage,
       });
       return;
     }
@@ -698,12 +751,13 @@
       closeAriaLabel={$_("editor.card_image_crop_cancel")}
       dialogAriaLabel={$_("editor.ai_interaction_title")}
       title={$_("editor.ai_interaction_title")}
-      description={aiInteractionMode === "parse" ? $_("editor.ai_parse_description") : $_("editor.ai_instruction_description")}
-      placeholder={aiInteractionMode === "parse" ? $_("editor.ai_parse_placeholder") : $_("editor.ai_instruction_placeholder")}
+      description={getAiInteractionDescription()}
+      placeholder={getAiInteractionPlaceholder()}
       cancelLabel={$_("editor.card_image_crop_cancel")}
-      confirmLabel={aiInteractionMode === "parse" ? $_("editor.ai_parse_confirm") : $_("editor.ai_instruction_confirm")}
-      parsingLabel={aiInteractionMode === "parse" ? $_("editor.ai_parsing") : $_("editor.ai_instruction_running")}
+      confirmLabel={getAiInteractionConfirmLabel()}
+      parsingLabel={getAiInteractionRunningLabel()}
       parseModeLabel={$_("editor.ai_parse_mode")}
+      generateModeLabel={$_("editor.ai_generate_mode")}
       instructionModeLabel={$_("editor.ai_instruction_mode")}
       resultTitle={$_("editor.ai_instruction_result_title")}
       resultText={aiInteractionResult}

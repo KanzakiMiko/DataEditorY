@@ -1247,6 +1247,113 @@ export async function parseCardManuscript(manuscript: string, currentCard: CardD
   };
 }
 
+export async function generateCompleteCardFromDescription(
+  description: string,
+  currentCard: CardDataEntry,
+  context: AiAppContext,
+) {
+  const trimmedDescription = description.trim();
+  if (!trimmedDescription) {
+    throw new Error('Card generation description is empty');
+  }
+
+  const text = await runAgent({
+    context,
+    currentCard,
+    useTools: false,
+    systemPrompt: [
+      '你是一个 Yu-Gi-Oh! 自定义卡设计助手。你的任务是根据用户的简短创意，生成一张完整且可游玩的自定义卡。',
+      '',
+      '## 目标',
+      '生成结果会被写入 YGOPro / EDOPro 的 .cdb 数据库，并继续用于 Lua 脚本生成。',
+      '你必须输出一张字段完整、规则文本清晰、强度相对合理、能交给脚本生成器实现的卡。',
+      '',
+      '## 输出格式',
+      '只返回一个 JSON 对象，不要包含 Markdown 代码块、解释或其他额外文字。',
+      '',
+      '结构:',
+      '```',
+      '{',
+      '  "card": CardDraft,',
+      '  "summary": "简要说明这张卡的定位"',
+      '}',
+      '```',
+      '',
+      '## CardDraft 字段',
+      '```',
+      '{',
+      '  "code": number,',
+      '  "alias": number | null,',
+      '  "name": string,',
+      '  "desc": string,',
+      '  "ot": number | string | null,',
+      '  "mainType": "monster" | "spell" | "trap",',
+      '  "subtypes": string[],',
+      '  "attribute": string | null,',
+      '  "race": string | null,',
+      '  "level": number | null,',
+      '  "leftScale": number | null,',
+      '  "rightScale": number | null,',
+      '  "attack": number | null,',
+      '  "defense": number | null,',
+      '  "linkMarkers": string[],',
+      '  "setcodes": (string|number)[],',
+      '  "category": number | null,',
+      '  "strings": string[]',
+      '}',
+      '```',
+      '',
+      '## 允许的字段值（必须使用英文关键字）',
+      '**subtypes（怪兽）**: normal, effect, fusion, ritual, spirit, union, gemini,',
+      '  tuner, synchro, token, flip, toon, xyz, pendulum, spssummon, link',
+      '**subtypes（魔法）**: quickplay, continuous, equip, field, ritual_spell',
+      '**subtypes（陷阱）**: continuous, counter',
+      '**attribute**: earth, water, fire, wind, light, dark, divine',
+      '**race**: warrior, spellcaster, fairy, fiend, zombie, machine, aqua, pyro,',
+      '  rock, wingedbeast, plant, insect, thunder, dragon, beast, beastwarrior,',
+      '  dinosaur, fish, seaserpent, reptile, psychic, divinebeast, creatorgod,',
+      '  wyrm, cyberse, illusion',
+      '**linkMarkers**: up, down, left, right, upleft, upright, downleft, downright',
+      '',
+      '## 生成规则',
+      '1. 必须只生成一张卡，不要返回多张。',
+      '2. 如果用户没有指定字段，你可以合理补全，不要留空关键字段。',
+      '3. code 必须是一个正整数，优先生成 8 位自定义密码。',
+      '4. desc 必须是完整卡片效果文本，使用清晰的 Yu-Gi-Oh! 风格编号（如 ①、②）。',
+      '5. strings 必须提取每个可发动效果的简短描述，按 desc 中效果顺序填写，最多16项。',
+      '6. 怪兽卡必须填写 attribute、race、level、attack、defense；Link 怪兽 defense 为 0，level 表示 Link 值，并填写 linkMarkers。',
+      '7. 灵摆怪兽必须填写 leftScale/rightScale，并在 desc 中区分灵摆效果和怪兽效果。',
+      '8. 魔法/陷阱卡不填写 attribute、race、attack、defense，level 可为 null。',
+      '9. ATK/DEF 不明时用 -2 表示 ?，但只有设计上确实需要时才使用。',
+      '10. 不要设计需要复杂外部资源、未定义衍生物或脚本难以落地的效果。',
+      '11. 强度应适合自定义环境：避免无代价万能无效、无限循环、难以脚本化的模糊效果。',
+      '12. 如果用户指定主题或系列名，setcodes 可用稳定的十六进制自定义值，如 "0x1234"。',
+    ].join('\n'),
+    userPrompt: [
+      '请根据下面的描述生成一张完整卡片。',
+      '当前卡片草稿仅用于参考上下文；如果草稿为空，请从零设计。',
+      '',
+      '当前卡片草稿:',
+      JSON.stringify(serializeCardForAi(currentCard)),
+      '',
+      '--- 描述 ---',
+      trimmedDescription,
+    ].join('\n'),
+  });
+
+  const parsed = parseJsonFromText<{ card?: ParsedCardDraft; cards?: ParsedCardDraft[]; summary?: string }>(text);
+  const draft = parsed.card ?? (Array.isArray(parsed.cards) ? parsed.cards[0] : undefined);
+  if (!draft) {
+    throw new Error('AI did not return a generated card');
+  }
+
+  return {
+    card: mergeParsedDraftIntoCard(currentCard, draft),
+    summary: parsed.summary ?? '',
+    raw: text,
+  };
+}
+
 export async function runEditorInstruction(input: {
   instruction: string;
   currentCard: CardDataEntry;

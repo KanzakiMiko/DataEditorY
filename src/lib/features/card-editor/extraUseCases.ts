@@ -15,11 +15,28 @@ import {
   isAbortError,
 } from '$lib/services/scriptGeneration';
 import { createAiAppContext } from '$lib/services/aiAppContext';
-import { parseCardManuscript, runEditorInstruction } from '$lib/utils/ai';
+import { generateCompleteCardFromDescription, parseCardManuscript, runEditorInstruction } from '$lib/utils/ai';
 import { createInitialParseManuscript } from '$lib/features/card-editor/controller';
 import { getValidatedCardCode } from '$lib/features/card-editor/useCases';
+import {
+  runCompleteCardGenerationFlow,
+  type CompleteCardGenerationFlowDependencies,
+} from '$lib/features/card-editor/completeCardGeneration';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+const DEFAULT_COMPLETE_CARD_GENERATION_FLOW_DEPENDENCIES: CompleteCardGenerationFlowDependencies = {
+  ensureAiReady,
+  generateCompleteCardFromDescription,
+  createAiAppContext,
+  getCardsByIds,
+  askOverwrite: tauriBridge.ask,
+  modifyCard,
+  generateCardScriptFile,
+  selectCard: setSingleSelectedCard,
+  showToast,
+  writeErrorLog,
+};
 
 export async function pickCardImageFlow(input: {
   activeCdbPath: string | null;
@@ -264,6 +281,31 @@ export async function parseCardManuscriptFlow(input: {
   } finally {
     input.setIsParsingManuscript(false);
   }
+}
+
+export async function generateCompleteCardFlow(input: {
+  hasAiCapability: boolean;
+  description: string;
+  activeCdbPath: string | null;
+  activeTabId: string | null;
+  currentCard: CardDataEntry;
+  t: Translate;
+  setIsRunning: (value: boolean) => void;
+  setParseModalOpen: (value: boolean) => void;
+  setDraftCard: (card: CardDataEntry) => void;
+  syncSetcodesFromCard: (card: CardDataEntry) => void;
+  afterDraftApplied: () => Promise<void>;
+  handleSearch: (preserveSelection?: boolean) => Promise<boolean>;
+  refreshDraftImage: (code: number, bustCache?: boolean) => Promise<void>;
+  dependencies?: Partial<CompleteCardGenerationFlowDependencies>;
+}) {
+  return runCompleteCardGenerationFlow({
+    ...input,
+    deps: {
+      ...DEFAULT_COMPLETE_CARD_GENERATION_FLOW_DEPENDENCIES,
+      ...input.dependencies,
+    },
+  });
 }
 
 export async function runEditorInstructionFlow(input: {
