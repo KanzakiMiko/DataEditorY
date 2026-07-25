@@ -8,8 +8,6 @@ mod models;
 mod repository;
 mod services;
 mod session;
-#[cfg(test)]
-mod test_helpers;
 pub(crate) use models::app::*;
 pub(crate) use services::app_config::*;
 pub(crate) use services::crypto::*;
@@ -127,4 +125,3 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
-

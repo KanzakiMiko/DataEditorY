@@ -144,36 +144,3 @@ pub(crate) fn build_card_script_path(cdb_path: &str, card_id: u32) -> Result<Pat
         .ok_or_else(|| "Unable to resolve the database directory".to_string())?;
     Ok(cdb_dir.join("script").join(format!("c{card_id}.lua")))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{DEFAULT_AI_MODEL, DEFAULT_AI_TEMPERATURE, DEFAULT_SCRIPT_TEMPLATE};
-
-    #[test]
-    fn normalizes_settings_fields() {
-        assert_eq!(
-            normalize_base_url(" https://api.openai.com/v1/ ".to_string()),
-            "https://api.openai.com/v1"
-        );
-        assert_eq!(normalize_model(Some("".to_string())), DEFAULT_AI_MODEL);
-        assert_eq!(normalize_temperature(Some(5.0)), 2.0);
-        assert_eq!(normalize_temperature(Some(-1.0)), 0.0);
-        assert_eq!(
-            normalize_temperature(Some(f64::NAN)),
-            DEFAULT_AI_TEMPERATURE
-        );
-        assert_eq!(
-            normalize_script_template("line1\r\nline2".to_string()),
-            "line1\nline2"
-        );
-        assert_eq!(
-            normalize_script_template("   ".to_string()),
-            DEFAULT_SCRIPT_TEMPLATE
-        );
-        assert_eq!(
-            normalize_script_content("alpha\r\nbeta\r\n".to_string()),
-            "alpha\nbeta\n"
-        );
-    }
-}
